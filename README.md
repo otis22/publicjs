@@ -38,15 +38,18 @@ exchange.searchParams.set('host', window.location.hostname);
 window.open(exchange.href, '_blank', 'noopener');
 ```
 
-The button's optional `data-domain` takes precedence over `host`. The legacy
-`domain` parameter is also accepted when `host` is absent. Use a full hostname
-or an HTTPS URL. Only a single clinic label under `vetmanager.ru`, `vetmanager2.ru`,
-`vetmanager.cloud` or `drcloudy.com`, or the exact host `vm2.alfavet.by`, is accepted.
-The import always opens over HTTPS at `/import_content.php`.
+A valid `host` takes priority and skips Billing API. Older CRM links such as
+`?domain=clinic` and buttons with `data-domain="clinic"` still work. For a short
+name the script temporarily uses `GET https://billing-api.vetmanager.cloud/host/clinic`.
+The button attribute takes priority over `domain`.
 
-If the address is missing, invalid or just a short clinic name, the user is
-prompted to paste the full CRM address. The script does not look up the clinic
-in an external service. The CRM handles sign-in and import permissions.
+Direct visitors can enter a full hostname, an HTTPS URL or a short clinic name.
+Full addresses skip the lookup. If the lookup fails, the user can paste the
+full CRM address to retry the same file.
+
+The script accepts a single clinic label under `vetmanager.ru`, `vetmanager2.ru`,
+`vetmanager.cloud` or `drcloudy.com`, or the exact host `vm2.alfavet.by`.
+It opens `/import_content.php` over HTTPS. The CRM handles sign-in and permissions.
 
 
 ### Vetmanager field name generator for laboratory templates 
