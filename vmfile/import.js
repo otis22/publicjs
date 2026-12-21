@@ -1,122 +1,65 @@
-function Domain(domainName) {
-    return {
-        asString: function () {
-            if (domainName) {
-                return domainName;
-            }
-            var urlParams = new URLSearchParams(window.location.search);
-            if (urlParams.has('domain')) {
-                return urlParams.get('domain')
-            }
-            throw new Error("Domain name is empty!");
-        }
-    }
-}
+(function () {
+    // Match the entire hostname, including exactly one clinic label.
+    const clinicHost = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.(?:vetmanager\.ru|vetmanager2\.ru|vetmanager\.cloud|drcloudy\.com)|vm2\.alfavet\.by)$/i;
 
-function openPopup(me) {
-    window.importType = me.getAttribute("data-type")
-    window.importUrl = me.getAttribute("data-url")
-    var domain = new Domain(me.getAttribute('data-domain'));
-    try {
-        window.importRun(domain.asString());
-        return;
-    } catch (e) {
-        console.log('Domain is empty. We need ask domain name from user.')
+    function getClinicHost(address) {
+        // A pasted CRM URL may include a path, query or fragment. Never forward them.
+        const host = address.trim().replace(/^https:\/\//i, '').split(/[/?#]/, 1)[0];
+        return clinicHost.test(host) ? host.toLowerCase() : null;
     }
-    window.popup = document.createElement("div");
-    window.popup.style.cssText = 'position: fixed; top: 50%; left: 50%;';
-    var newWindow = window.popup;
-    newWindow.innerHTML = `
-      <div class="body-blackout" style="
-         position: fixed;
-         z-index: 1010;
-         left: 0;
-         top: 0;
-         width: 100%;
-         height: 100%;
-         background-color: rgba(0, 0, 0, .65);
-         "></div>
-      <div style="
-         height: 390px;
-         width: 650px;
-         background-color: #fff;
-         position: absolute;
-         left: 50%;
-         top: 50%;
-         transform: translate(-50%, -50%);
-         padding: 45px;
-         opacity: 1;
-         pointer-events: auto;
-         transition: all 300ms ease-in-out;
-         z-index: 1011;
-         ">
-         <i style="
-            position: absolute;
-            font-size: 1.2rem;
-            right: -10px;
-            top: -10px;
-            cursor: pointer;
-            background-color: #007bff !important;
-            padding: 1rem!important;
-            color: white" onclick="window.popup.remove()">X</i>
-         <p>Введите url адрес вашей программы или доменное имя.</p>
-         <img src="https://i.ibb.co/ZSM3syp/image.gif" style="width:100%" alt="где взять ссылку?">
-         <form action="#" align="center" onsubmit="return window.importRun();">
-            <input type="text" size="26" id="popup-url" placeholder="https://xxx.vetmanager.ru/index.php"> <br>
-            <button type="submit">Импортировать</button>
-         </form>
-      </div>`;
-    document.body.insertAdjacentElement('afterbegin', newWindow);
-}
-window.importRun = function(domain_name = "") {
 
-    //validate input
-    if (domain_name == "") {
-        var input = document.getElementById("popup-url").value;
-        regex1 = new RegExp('[\\/\\.]');
-        regex2 = new RegExp('https:\/\/.*.');
-        if (!regex1.test(input)) {
-            domain_name = input;
-        } else if (regex2.test(input)) {
-            domain_name = input.split('//')[1].split('.')[0];
+    function importFile(button, host) {
+        const target = new URL('https://' + host + '/import_content.php');
+        target.searchParams.set('type', button.dataset.type);
+        target.searchParams.set('url', button.dataset.url);
+        window.open(target.href, '_blank', 'noopener,noreferrer');
+    }
+
+    function askForAddress(button) {
+        const dialog = document.createElement('dialog');
+        dialog.style.cssText = 'width: min(440px, 90vw); padding: 24px; border: 0; border-radius: 8px; margin: auto;';
+        dialog.innerHTML = `
+            <form>
+                <label for="popup-url">Введите полный адрес вашей CRM</label>
+                <input id="popup-url" type="text" required autofocus
+                    style="display: block; width: 100%; margin: 12px 0;"
+                    placeholder="https://clinic.vetmanager.ru">
+                <button type="submit">Импортировать</button>
+                <button type="button">Отмена</button>
+            </form>`;
+        const input = dialog.querySelector('input');
+        input.addEventListener('input', () => input.setCustomValidity(''));
+        dialog.querySelector('form').addEventListener('submit', event => {
+            event.preventDefault();
+            const host = getClinicHost(input.value);
+            if (!host) {
+                input.setCustomValidity('Проверьте адрес CRM. Укажите домен целиком, например clinic.vetmanager.ru');
+                input.reportValidity();
+                return;
+            }
+            importFile(button, host);
+            dialog.close();
+        });
+        dialog.querySelector('[type="button"]').addEventListener('click', () => dialog.close());
+        dialog.addEventListener('close', () => dialog.remove());
+        document.body.appendChild(dialog);
+        dialog.showModal();
+    }
+
+    document.addEventListener('click', event => {
+        const button = event.target.closest('.vm-import-button');
+        if (!button) return;
+        event.preventDefault();
+
+        const params = new URLSearchParams(window.location.search);
+        const addresses = params.getAll(params.has('host') ? 'host' : 'domain');
+        const address = button.dataset.domain || (addresses.length === 1 ? addresses[0] : '');
+        const host = getClinicHost(address);
+        if (host) {
+            importFile(button, host);
         } else {
-            window.popup.alert("Неверный ввод");
-            return false;
+            askForAddress(button);
         }
-    }
-
-    function vetmanagerUrl(domain_name) {
-        var request = new XMLHttpRequest();
-        var result = '';
-        request.open('Get', 'https://billing-api.vetmanager.cloud/host/' + domain_name, false);
-        request.onreadystatechange = function() {
-            if (request.readyState === 4) {
-                switch (request.status) {
-                    case 200:
-                        var response = JSON.parse(request.response);
-                        result += response.protocol + "://" + response.url;
-                        break;
-                    default:
-                        alert('An error occurred during your request: ' + request.status + ' ' + request.statusText);
-                        break;
-                }
-            }
-        };
-        request.send()
-        return result
-    }
-
-    var vetmanagerUrl = vetmanagerUrl(domain_name);
-    if (window.popup !== undefined) {
-        window.popup.remove();
-    }
-    var win = window.open(vetmanagerUrl + "/import_content.php?type=" + window.importType + "&url=" + window.importUrl, '_blank');
-    win.focus();
-}
-
-var buttons = document.getElementsByClassName("vm-import-button");
-var arr = Array.prototype.slice.call(buttons);
-arr.forEach(function(button) {
-    button.addEventListener('click', function() { openPopup(button) });
-});
+    });
+})();
 

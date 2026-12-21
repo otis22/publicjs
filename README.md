@@ -28,6 +28,26 @@ Where
 * data-type="special_studies" - for special studies templates, can be 'special_studies' or 'report'
 * data-url="http://" - url for template or exported report file
 
+When linking to the exchange page from the CRM, pass the current clinic hostname
+in `?host=clinic.drcloudy.com`. This keeps the import on the hostname where the
+user signed in. For example:
+
+```js
+const exchange = new URL('https://vetmanager.ru/blog/obmen-gotovimy-otchetami/');
+exchange.searchParams.set('host', window.location.hostname);
+window.open(exchange.href, '_blank', 'noopener');
+```
+
+The button's optional `data-domain` takes precedence over `host`. The legacy
+`domain` parameter is also accepted when `host` is absent. Use a full hostname
+or an HTTPS URL. Only a single clinic label under `vetmanager.ru`, `vetmanager2.ru`,
+`vetmanager.cloud` or `drcloudy.com`, or the exact host `vm2.alfavet.by`, is accepted.
+The import always opens over HTTPS at `/import_content.php`.
+
+If the address is missing, invalid or just a short clinic name, the user is
+prompted to paste the full CRM address. The script does not look up the clinic
+in an external service. The CRM handles sign-in and import permissions.
+
 
 ### Vetmanager field name generator for laboratory templates 
 
